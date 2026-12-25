@@ -74,7 +74,13 @@ history = {}
 def on_batch(state, batch):
     seq = state.seq
     for bar in batch["bars"]:
-        history.setdefault(bar["symbol"], {})[seq] = int(bar["c"])
+        closes = history.setdefault(bar["symbol"], {})
+        closes[seq] = int(bar["c"])
+        # Revision: prune closes older than the lookback anchor. The score
+        # only ever reads seq and seq-18, so keeping the whole run in memory
+        # was waste; dropping stale closes changes no decision.
+        for stale in [s for s in closes if s < seq - LOOKBACK]:
+            del closes[stale]
     if seq < LOOKBACK or seq % REBALANCE_EVERY != 0:
         return []
     scored = []
